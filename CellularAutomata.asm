@@ -1,19 +1,23 @@
-.eqv BOARD_SIDE 12
-.eqv VISIBLE_SIDE 10
-.eqv BOARD_BYTES 144
-.eqv CELLS_TO_PLACE 12
+.eqv BOARD_SIDE 12 # actual board dimensions
+.eqv VISIBLE_SIDE 10 #visible board dimensions
+.eqv BOARD_BYTES 144 # total bytes per board
+.eqv CELLS_TO_PLACE 12 # number of starting living cells
 
 .data
+# Allocate memory for both boards
 board_a: .space BOARD_BYTES
 board_b: .space BOARD_BYTES
+# store the addresses of the current and next boards
 current_board: .word 0
 next_board: .word 0
-generation: .word 0
-population: .word 0
-largest_population: .word 0
-generations_completed: .word 0
-score: .word 0
-test_pattern:
+
+# colony statistics
+generation: .word 0 # current generation number
+population: .word 0 # current number of living cells
+largest_population: .word 0 # highest population reached
+generations_completed: .word 0 # Total generations completed
+score: .word 0 # Accumulated game score
+test_pattern: # Starting coordinates for the 12 test pattern cells
     .asciz "232425323334666768757677"
 
 
@@ -56,7 +60,17 @@ ret
 # Sets all 144 byte locations in one 12 x 12 board to zero.
 # ---------------------------------------------------------
 clear_board:
+mv t0, a0 #Copy starting board address
+li t1, BOARD_BYTES #Initialize remaining byte counter
 
+clear_loop:
+  beq t1, zero, clear_done # Exit when all bytes are cleared
+  sb zero, 0(t0) # Set current cell to zero
+  addi t0, t0, 1 # Move to the next byte 
+  addi t1, t1, -1 # Decrease remaining byte counter
+  j clear_loop # Repeat the clearing process
+  
+clear_done:
 ret
 
 # ---------------------------------------------------------
