@@ -53,7 +53,40 @@ menu_loop:
 # as next, and resets all statistics.
 # ---------------------------------------------------------
 reset_colony:
+    addi sp, sp, -16
+    sw ra, 12(sp)
 
+    la a0, board_a
+    call clear_board
+
+    la a0, board_b
+    call clear_board
+
+    la t0, current_board
+    la a0, board_a
+    sw a0, 0(t0)
+
+    la t0, next_board
+    la a0, board_b
+    sw a0, 0(t0)
+
+    la t0, generation
+    sw zero, 0(t0)
+
+    la t0, population
+    sw zero, 0(t0)
+
+    la t0, largest_population
+    sw zero, 0(t0)
+
+    la t0, generations_completed
+    sw zero, 0(t0)
+
+    la t0, score
+    sw zero, 0(t0)
+
+    lw ra, 12(sp)
+    addi sp, sp, 16
 ret
 # ---------------------------------------------------------
 # clear_board
