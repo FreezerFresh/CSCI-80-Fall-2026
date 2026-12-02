@@ -4,8 +4,18 @@
 .eqv CELLS_TO_PLACE 12
 
 .data
+board_a: .space BOARD_BYTES
+board_b: .space BOARD_BYTES
+current_board: .word 0
+next_board: .word 0
+generation: .word 0
+population: .word 0
+largest_population: .word 0
+generations_completed: .word 0
+score: .word 0
 test_pattern:
     .asciz "232425323334666768757677"
+
 
 .text
 .globl main
