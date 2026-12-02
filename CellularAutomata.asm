@@ -19,7 +19,9 @@ generations_completed: .word 0 # Total generations completed
 score: .word 0 # Accumulated game score
 test_pattern: # Starting coordinates for the 12 test pattern cells
     .asciz "232425323334666768757677"
-
+    generation_text: .asciz "Generation: "
+    population_text: .asciz "Population: "
+    newline: .asciz "\n"
 
 .text
 .globl main
@@ -42,7 +44,8 @@ test_pattern: # Starting coordinates for the 12 test pattern cells
 # ---------------------------------------------------------
 main:
     call reset_colony
-
+    lw a0, current_board
+    call display_board
 menu_loop:
     
     j exit
@@ -53,6 +56,40 @@ menu_loop:
 # as next, and resets all statistics.
 # ---------------------------------------------------------
 reset_colony:
+    addi sp, sp, -16         # Allocate stack frame
+    sw ra, 12(sp)            # Save return address
+
+    la a0, board_a           # Load first board address
+    call clear_board         # Clear first board
+
+    la a0, board_b           # Load second board address
+    call clear_board         # Clear second board
+
+    la t0, current_board     # Load current pointer address
+    la a0, board_a
+    sw a0, 0(t0)             # Set board_a as current
+
+    la t0, next_board        # Load next pointer address
+    la a0, board_b
+    sw a0, 0(t0)             # Set board_b as next
+
+    la t0, generation
+    sw zero, 0(t0)           # Reset generation
+
+    la t0, population
+    sw zero, 0(t0)           # Reset population
+
+    la t0, largest_population
+    sw zero, 0(t0)           # Reset largest population
+
+    la t0, generations_completed
+    sw zero, 0(t0)           # Reset completed generations
+
+    la t0, score
+    sw zero, 0(t0)           # Reset score
+
+    lw ra, 12(sp)            # Restore return address
+    addi sp, sp, 16          # Release stack frame
 
 ret
 # ---------------------------------------------------------
@@ -115,8 +152,78 @@ ret
 # and the visible 10 x 10 portion of a board.
 # ---------------------------------------------------------
 display_board:
+	mv t0, a0 #preserve board starting address
+	
+	la a0, generation_text # Loads generation message
+	li a7, 4
+	ecall
+	
+	lw a0, generation # Loads current generation number
+	li a7, 1
+	ecall
+	
+	la a0, newline #print newline
+	li a7, 4
+	ecall
+	
+	la a0, population_text # Loads population message
+	li a7, 4
+	ecall
+	
+	lw a0, population # Loads current population
+	li a7, 1
+	ecall
+	
+	 la a0, newline          # Print two newlines
+         li a7, 4
+    	 ecall
+    	 ecall
+	 
+	 li t1, 1 # Start at first visible row
+	 li t3, BOARD_SIDE # Load actual board width
+	 li t4, VISIBLE_SIDE 
+	 addi t4, t4, 1 # Set Loop stopping value at 11. We use 11 as the stopping value so that our loops terminate after processing row or column 10.
+	 
+display_row_loop:
+	bge t1, t4, display_done # Stop after the last visible row
+	li t2, 1 # Start at first visible column
+	
+display_col_loop:
+	bge t2, t4, display_next_row # Check if row is complete
+	
+	mul t5, t1, t3 # Multiply row by board width
+	add t5, t5, t2 # Add column to get the offset
+	add t5, t0, t5 # Calculate cell address
+	lbu t6, 0(t5) # Load current cell value
+	
+	beq t6, zero, display_dead # Check if cell is dead
+	
+	li a0, 35 # ASCII value for # character
+	j display_print
+	
+display_dead:
+	li a0, 46 # ASCII value for . character
 
-ret
+display_print: 
+	li a7, 11 #Print character service
+	ecall
+
+	addi t2, t2, 1 # Move to next column
+	j display_col_loop # Repeat column loop
+	
+display_next_row:
+	li a0, 10 # ASCII newline
+	li a7, 11
+	ecall
+	
+	addi t1, t1, 1 # Move to next row
+	j display_row_loop # Repeat row loop
+
+display_done:
+	ret # Return to caller
+	
+	
+	
 
 # ---------------------------------------------------------
 # count_neighbors
