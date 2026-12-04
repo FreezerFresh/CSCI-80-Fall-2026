@@ -28,6 +28,14 @@ row_prompt:	.asciz "Row (0-9): "
 col_prompt:	.asciz "Column (0-9): "
 invalid_cell_msg:	.asciz "Invalid or occupied position. Try again.\n"
 
+
+    largest_population_text: .asciz "Largest population: "
+    completed_generations_text: .asciz "Generations completed: "
+    score_text: .asciz "Current score: "
+    status_text: .asciz "Colony status: "
+    alive_text: .asciz "Alive\n"
+    extinct_text: .asciz "Extinct\n"
+
 .text
 .globl main
 
@@ -458,15 +466,151 @@ count_population:
 
 ret
 
+
 # ---------------------------------------------------------
 # display_statistics
-# Displays generation, population, largest population, completed
-# generations, score, and alive or extinct status.
+# Displays the current generation, current population,
+# largest population, completed generations, score,
+# and whether the colony is alive or extinct.
+#
+# Arguments:
+#     none
+#
+# Returns:
+#     none
+#
+# Modifies:
+#     a0, a7, t0
+#
+# Stack frame:
+#     none
 # ---------------------------------------------------------
-display_statistics:
+display_statistics:          # code starts from here
+
+    # Print current generation label
+    la a0, generation_text
+    li a7, 4
+    ecall
+
+    # Load and print current generation number
+    lw a0, generation
+    li a7, 1
+    ecall
+
+    # Print newline
+    la a0, newline
+    li a7, 4
+    ecall
+
+    # Print current population label
+    la a0, population_text
+    li a7, 4
+    ecall
+
+    # Load and print current population
+    lw a0, population
+    li a7, 1
+    ecall
+
+    # Print newline
+    la a0, newline
+    li a7, 4
+    ecall
+
+    # Print largest population label
+    la a0, largest_population_text
+    li a7, 4
+    ecall
+
+    # Load and print largest population reached
+    lw a0, largest_population
+    li a7, 1
+    ecall
+
+    # Print newline
+    la a0, newline
+    li a7, 4
+    ecall
+
+    # Print completed generations label
+    la a0, completed_generations_text
+    li a7, 4
+    ecall
+
+    # Load and print number of completed generations
+    lw a0, generations_completed
+    li a7, 1
+    ecall
+
+    # Print newline
+    la a0, newline
+    li a7, 4
+    ecall
+
+    # Print current score label
+    la a0, score_text
+    li a7, 4
+    ecall
+
+    # Load and print accumulated score
+    lw a0, score
+    li a7, 1
+    ecall
+
+    # Print newline
+    la a0, newline
+    li a7, 4
+    ecall
+
+    # Print colony status label
+    la a0, status_text
+    li a7, 4
+    ecall
+
+    # Load current population to determine colony status
+    lw t0, population
+
+    # If population is zero, the colony is extinct
+    beq t0, zero, statistics_extinct
+
+    # Otherwise, the colony is still alive
+    la a0, alive_text
+    li a7, 4
+    ecall
+
+    # Skip the extinct message
+    j statistics_done
+
+statistics_extinct:
+
+    # Print extinct status
+    la a0, extinct_text
+    li a7, 4
+    ecall
+
+statistics_done:
+
+    # Return to the calling procedure
 
 ret
-   
+
+
+# Overall explanation for display statistics  by B:
+# This procedure displays all the current statistics of the colony
+# by retrieving the values stored in memory. It prints the current
+# generation, population, largest population reached, total
+# generations completed, and accumulated score. We use la to load
+# the address of each message and lw to retrieve the actual integer
+# values stored in the statistics variables. The ecall service 4
+# prints strings, while service 1 prints integers. After displaying
+# the numerical statistics, the procedure checks whether the current
+# population is zero. If it is zero, the colony is extinct;
+# otherwise, the colony is alive. This procedure only reads and
+# displays information without modifying the board or its statistics.
+# No stack frame is needed because this procedure does not call
+# any other procedures or modify saved registers. Finally, ret
+# returns control to the calling procedure.
+
 # ---------------------------------------------------------
 # Exit the program
 # ---------------------------------------------------------
