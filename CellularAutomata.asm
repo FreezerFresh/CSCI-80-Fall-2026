@@ -137,6 +137,74 @@ ret
 # exactly twelve distinct valid living cells have been placed.
 # ---------------------------------------------------------
 create_colony:
+addi sp, sp, -16
+	sw ra, 12(sp)
+	sw s0, 8(sp)
+	call reset_colony	# Clear both boards and reset stats
+	li s0, 1			# s0 = current cell number (1 to 12)
+create_loop:
+	li t0, CELLS_TO_PLACE
+	bgt s0, t0, create_done	# Stop once 12 cells are placed
+	# Print "Cell X of 12\n"
+	la a0, cell_prefix
+	li a7, 4
+	ecall
+	
+	mv a0, s0
+	li a7, 1
+	ecall
+	
+	la a0, cell_suffix
+	li a7, 4
+	ecall
+	
+	# Prompt and read Row (0-9)
+	la a0, row_prompt
+	li a7, 4
+	ecall
+	
+	li a7, 5
+	ecall
+	mv t0, a0	# Save row before next ecall overwrites a0
+	
+	# Prompt and read Column (0-9)
+	la a0, col_prompt
+	li a7, 4
+	ecall
+	
+	li a7, 5
+	ecall
+	mv t1, a0	# Save column in t1
+	
+	# Call place_cell(current_board, row, col)
+	lw a0, current_board
+	mv a1, t0
+	mv a2, t1
+	call place_cell
+	
+	bne a0, zero, cell_placed	# If a0 == 1, placement succeeded
+	
+	# Placement failed: print error and retry the same cell number
+	la a0, invalid_cell_msg
+	li a7, 4
+	ecall
+	j create_loop
+
+cell_placed:
+	addi s0, s0, 1		# Advance to next cell
+	j create_loop
+	
+create_done:
+	li t0, CELLS_TO_PLACE
+	la t1, population
+	sw t0, 0(t1)		# Set initial population to 12
+	la t1, largest_population
+	sw t0, 0(t1)		# Set initial largest_population to 12
+	
+	lw s0, 8(sp)
+	lw ra, 12(sp)
+	addi sp, sp, 16
+
 
 ret
 
@@ -272,6 +340,34 @@ display_done:
 # The invisible border makes all eight byte addresses valid.
 # ---------------------------------------------------------
 count_neighbors:
+li t0, BOARD_SIDE
+	mul t0, a1, t0              # row * 12
+	add t0, t0, a2              # + col
+	add t0, a0, t0              # t0 = address of center cell
+	
+	li t1, 0                    # t1 = living neighbor count
+	lbu t2, -13(t0)             # top-left
+	add t1, t1, t2
+	lbu t2, -12(t0)             # top
+	add t1, t1, t2
+	lbu t2, -11(t0)             # top-right
+	add t1, t1, t2
+	
+	lbu t2, -1(t0)              # left
+	add t1, t1, t2
+	lbu t2, 1(t0)               # right
+	add t1, t1, t2
+	
+	lbu t2, 11(t0)              # bottom-left
+	add t1, t1, t2
+	lbu t2, 12(t0)              # bottom
+	add t1, t1, t2
+	lbu t2, 13(t0)              # bottom-right
+	add t1, t1, t2
+	
+	mv a0, t1                   # return neighbor count
+
+
 
 ret
 
