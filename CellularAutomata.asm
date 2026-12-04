@@ -35,6 +35,8 @@ invalid_cell_msg:	.asciz "Invalid or occupied position. Try again.\n"
     status_text: .asciz "Colony status: "
     alive_text: .asciz "Alive\n"
     extinct_text: .asciz "Extinct\n"
+	menu_text: .asciz "\nRISC-V Colony\n\n1. Load the test pattern\n2. Create a colony\n3. Run the simulation\n4. Display the current board\n5. Clear the board\n6. Display statistics\n0. Quit\n\nSelection: "
+	invalid_menu_msg: .asciz "Invalid selection, please try again.\n"
 
 .text
 .globl main
@@ -56,11 +58,18 @@ invalid_cell_msg:	.asciz "Invalid or occupied position. Try again.\n"
 #     none
 # ---------------------------------------------------------
 main:
-    call reset_colony
-    lw a0, current_board
-    call display_board
+    andi sp, sp, -16 #align stack pointer
+	call reset_colony # Initialize boards and statistics
+
 menu_loop:
-    
+    la a0, menu_text # Load menu string address
+	li a7, 4	# Print string service
+	ecall	Display menu
+
+	li a7, 5 # Read integer service
+	ecall	# Read menu selection
+	mv t0, a0 # Store user's selection
+
     j exit
 
 # ---------------------------------------------------------
@@ -447,7 +456,79 @@ ret
 # loops, calls count_neighbors, and writes the complete next state.
 # ---------------------------------------------------------
 calculate_generation:
+	#makes space in stack for return address s0 s1 s2 and s3
+	addi sp, sp, -32 
+	sw ra, 28(sp)  
+	sw s0, 24(sp) 
+	sw s1, 20(sp)  
+	sw s2, 16(sp)  
+	sw s3, 12(sp)  
+	
+	mv s0, a0 # keeps current board address in s0
+	mv s1, a1 # keeps next board address in s1
+	
+	mv a0, s1 # put next board address in a0
+	call clear_board # wipe next board to all zeros with call
+	
+	li s2, 1 # start row counter at 1
 
+calc_row_loop:
+	li t0, VISIBLE_SIDE # loads 10
+	addi t0, t0, 1 # make loop limit 11
+	bge s2, t0, calc_done # if row >= 11, we are done
+	
+	li s3, 1 # start column counter at 1
+
+calc_col_loop:
+	li t0, VISIBLE_SIDE # load 10
+	addi t0, t0, 1 # make loop limit 11
+	bge s3, t0, calc_next_row # if col >= 11, go to next row
+
+	mv a0, s0 # current board address
+	mv a1, s2 # current row
+	mv a2, s3 # current column
+	call count_neighbors # count living neighbors, result comes back in a0
+
+	li t0, BOARD_SIDE # load board width (12)
+	mul t0, s2, t0 # row * 12
+	add t0, t0, s3 # (row * 12) + col = cell offset
+
+	add t1, s0, t0 # current board + offset = cell address
+	lbu t1, 0(t1) # load current cell (0 = dead, 1 = alive)
+
+	li t2, 3 # load 3 to check neighbor count
+	beq a0, t2, cell_lives # if 3 neighbors, cell is alive next gen
+
+	beq t1, zero, cell_dies # if dead and not 3 neighbors, stay dead
+	li t2, 2 # load 2 to check neighbor count
+	beq a0, t2, cell_lives # if alive and 2 neighbors, survive
+
+cell_dies:
+	li t3, 0 # next state is dead (0)
+	j write_next_cell # jump to save it
+
+cell_lives:
+	li t3, 1 # next state is alive (1)
+
+write_next_cell:
+	add t2, s1, t0 # next board + offset = cell address
+	sb t3, 0(t2) # store new cell state (0 or 1)
+	
+	addi s3, s3, 1 # move to next column
+	j calc_col_loop # repeat column loop
+
+calc_next_row:
+	addi s2, s2, 1 # move to next row
+	j calc_row_loop # repeat row loop
+
+calc_done:
+	#restores stack
+	lw s3, 12(sp) 
+	lw s2, 16(sp)
+	lw s1, 20(sp)
+	lw s0, 24(sp)
+	lw ra, 28(sp)
+	addi sp, sp, 32
 ret
 
 # ---------------------------------------------------------
