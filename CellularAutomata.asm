@@ -134,8 +134,37 @@ ret
 # if the requested location is valid and currently empty.
 # ---------------------------------------------------------
 place_cell:
+	li t0, VISIBLE_SIDE # Load coordinate limit
+	blt a1, zero, place_fail # Reject negative row
+	bge a1, t0, place_fail # Reject row 10 or higher
+	blt a2, zero, place_fail # Reject negative column
+	bge a2, t0, place_fail # Reject column 10 or higher
 
-ret
+# Convert the coordinates
+	addi t1, a1, 1 # Convert to actual row
+	addi t2, a2, 1 # Convert to actual column
+
+# Calculate the memory address: FORMULA: Address = Base + ((row + 1) * 12) + (column + 1)	
+	li t0, BOARD_SIDE # Load actual board width
+	mul t3, t1, t0 # Multiply row by board width
+	add t3, t3, t2 # Calculate cell offset
+	add t3, a0, t3 # Calculate cell address
+
+# Check whether the cell is occupied
+
+	lbu t4, 0(t3) # Load current cell value
+	bne t4, zero, place_fail # Reject occupied cell
+	
+# Place the living cell
+	li t4, 1 # Living cell value
+	sb t4, 0(t3) # Place living cell
+	li a0, 1 # Return success
+	ret
+
+# Handle unsuccessful placement
+place_fail: 
+	li a0, 0 # return failure
+	ret
 
 # ---------------------------------------------------------
 # run_simulation
