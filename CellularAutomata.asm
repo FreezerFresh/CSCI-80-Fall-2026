@@ -64,13 +64,62 @@ main:
 menu_loop:
     la a0, menu_text # Load menu string address
 	li a7, 4	# Print string service
-	ecall	Display menu
+	ecall	#Display menu
 
 	li a7, 5 # Read integer service
 	ecall	# Read menu selection
 	mv t0, a0 # Store user's selection
 
-    j exit
+	beq t0, zero, exit # Option 0
+	li t1, 1
+	beq t0, t1, menu_load # Option 1
+
+	li ti, 2
+	beq t0, t1, menu_create # Option 2
+
+	li t1, 3
+	beq t0, t1, menu_run # Option 3
+
+	li t1, 4
+	beq t0, t1, menu_display # Option 4
+
+	li t1, 5
+	beq t0, t1, menu_clear # Option 5
+
+	li t1, 6
+	beq t0, t1, menu_stats # Option 6
+	j menu_invalid # Invalid selection
+
+menu_load:
+	call load_test_pattern
+	j menu_loop
+menu_create:
+    call create_colony
+    j menu_loop
+
+menu_run:
+    call run_simulation
+    j menu_loop
+
+menu_display:
+    lw a0, current_board
+    call display_board
+    j menu_loop
+
+menu_clear:
+    call reset_colony
+    j menu_loop
+
+menu_stats:
+    call display_statistics
+    j menu_loop
+
+menu_invalid:
+    la a0, invalid_menu_msg
+    li a7, 4
+    ecall
+    j menu_loop	
+    
 
 # ---------------------------------------------------------
 # reset_colony
