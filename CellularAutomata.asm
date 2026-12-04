@@ -122,14 +122,6 @@ clear_loop:
   
 clear_done:
 ret
-
-# ---------------------------------------------------------
-# load_test_pattern
-# Clears the colony, decodes twelve row-column digit pairs from
-# test_pattern, places them on board_a, and initializes population.
-# ---------------------------------------------------------
-load_test_pattern:
-
    
 # ---------------------------------------------------------
 # load_test_pattern
