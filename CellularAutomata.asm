@@ -122,13 +122,78 @@ ret
 # ---------------------------------------------------------
 load_test_pattern:
 
-    addi sp, sp, -16
-    sw ra, 12(sp)
-    sw s0, 8(sp)
-    sw s1, 4(sp)
-    sw s2, 0(sp)
+   
+# ---------------------------------------------------------
+# load_test_pattern
+# Clears the colony, decodes twelve row-column digit pairs
+# from test_pattern, places living cells on board_a,
+# and initializes the population statistics.
+#
+# Arguments:
+#     none
+#
+# Returns:
+#     none
+#
+# Modifies:
+#     a0, a1, a2, t0-t4
+#
+# Stack frame:
+#     12(sp) = saved ra
+#      8(sp) = saved s0
+#      4(sp) = saved s1
+#      0(sp) = saved s2
+# ---------------------------------------------------------
+load_test_pattern:
 
+#code starts here
 
+    addi sp, sp, -16          # Allocate stack frame
+    sw ra, 12(sp)             # Save return address
+    sw s0, 8(sp)              # Save s0
+    sw s1, 4(sp)              # Save s1
+    sw s2, 0(sp)              # Save s2
+
+    call reset_colony         # Clear both boards and reset statistics
+
+    la s0, test_pattern       # Load address of test pattern string
+    li s1, CELLS_TO_PLACE     # Number of coordinate pairs remaining
+    li s2, 0                  # Number of successfully placed cells
+
+load_pattern_loop:
+
+    beq s1, zero, load_pattern_done  # Stop after all 12 pairs
+
+    lbu a1, 0(s0)             # Load row character
+    lbu a2, 1(s0)             # Load column character
+
+    addi a1, a1, -48          # Convert ASCII row to integer
+    addi a2, a2, -48          # Convert ASCII column to integer
+
+    lw a0, current_board      # Load current board address
+    call place_cell           # Place living cell on the board
+
+    add s2, s2, a0            # Count successful placement
+    addi s0, s0, 2            # Move to the next coordinate pair
+    addi s1, s1, -1           # Decrease remaining pair count
+
+    j load_pattern_loop       # Repeat until all pairs are processed
+
+load_pattern_done:
+
+    la t0, population         # Load population address
+    sw s2, 0(t0)              # Set initial population
+
+    la t0, largest_population # Load largest population address
+    sw s2, 0(t0)              # Set initial largest population
+
+    lw s2, 0(sp)              # Restore s2
+    lw s1, 4(sp)              # Restore s1
+    lw s0, 8(sp)              # Restore s0
+    lw ra, 12(sp)             # Restore return address
+    addi sp, sp, 16           # Release stack frame
+
+    ret                       # Return to caller
 
 
 
