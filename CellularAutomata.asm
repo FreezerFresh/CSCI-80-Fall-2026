@@ -22,6 +22,11 @@ test_pattern: # Starting coordinates for the 12 test pattern cells
     generation_text: .asciz "Generation: "
     population_text: .asciz "Population: "
     newline: .asciz "\n"
+cell_prefix:	.asciz "Cell "
+cell_suffix:	.asciz " of 12\n"
+row_prompt:	.asciz "Row (0-9): "
+col_prompt:	.asciz "Column (0-9): "
+invalid_cell_msg:	.asciz "Invalid or occupied position. Try again.\n"
 
 .text
 .globl main
