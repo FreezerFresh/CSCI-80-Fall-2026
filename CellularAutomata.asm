@@ -537,6 +537,34 @@ ret
 # ---------------------------------------------------------
 count_population:
 
+#takes starting address of 12x12 board in a0 then returns total living cell count back in a0
+	li t0, 0                    # t0 = living cell count
+	li t1, 1                    # t1 = row (1 to 10)
+	li t3, BOARD_SIDE           # t3 = 12
+	li t4, VISIBLE_SIDE
+	addi t4, t4, 1              # t4 = 11 (loop limit)
+	
+pop_row_loop:
+	bge t1, t4, pop_done        # stop after row 10
+	li t2, 1                    # t2 = col (1 to 10)
+
+pop_col_loop:
+	bge t2, t4, pop_next_row    # stop after col 10
+	mul t5, t1, t3              # row * 12
+	add t5, t5, t2              # + col
+	add t5, a0, t5              # cell address
+	lbu t5, 0(t5)               # load cell value (0 or 1)
+	add t0, t0, t5              # add to total
+	addi t2, t2, 1              # col incremeent
+	j pop_col_loop
+
+pop_next_row:
+	addi t1, t1, 1              # row++
+	j pop_row_loop
+	
+pop_done:
+	mv a0, t0                   # return total population as a0
+
 ret
 
 
