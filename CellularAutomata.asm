@@ -38,6 +38,10 @@ invalid_cell_msg:	.asciz "Invalid or occupied position. Try again.\n"
 	menu_text: .asciz "\nRISC-V Colony\n\n1. Load the test pattern\n2. Create a colony\n3. Run the simulation\n4. Display the current board\n5. Clear the board\n6. Display statistics\n0. Quit\n\nSelection: "
 	invalid_menu_msg: .asciz "Invalid selection, please try again.\n"
 
+gen_prompt:       .asciz "Number of generations (1-100): "
+invalid_gen_msg:  .asciz "Invalid number. Please enter 1-100.\n"
+extinct_msg:      .asciz "The colony is extinct. No more generations are possible.\n"
+
 .text
 .globl main
 
@@ -255,10 +259,6 @@ load_pattern_done:
 
 
 
-
-
-ret
-
 # ---------------------------------------------------------
 # create_colony
 # Clears the colony and repeatedly requests coordinates until
@@ -378,10 +378,123 @@ place_fail:
 # run_simulation
 # Validates a requested generation count, repeatedly calculates
 # new boards, swaps board pointers, and updates all statistics.
+#
+# Arguments:
+#     none
+#
+# Returns:
+#     none
+#
+# Modifies:
+#     a0, a1, a7, t0-t5
+#
+# Stack frame:
+#     12(sp) = saved ra
+#      8(sp) = saved s0
 # ---------------------------------------------------------
 run_simulation:
+    addi sp, sp, -16              # Make room for 16 bytes on the stack (keeps 16-byte alignment)
+    sw ra, 12(sp)                 # Save return address; our calls below would overwrite ra
+    sw s0, 8(sp)                  # Save caller's s0; we must restore it before returning
 
-ret
+    lw t0, population             # Load the current population into t0
+    beq t0, zero, sim_extinct     # If population is 0, nothing can grow, so skip to extinct message
+
+sim_prompt:
+    la a0, gen_prompt             # a0 = address of "Number of generations (1-100): "
+    li a7, 4                      # Service 4 = print string
+    ecall                         # Print the prompt
+
+    li a7, 5                      # Service 5 = read integer
+    ecall                         # Read the user's number; result arrives in a0
+
+    li t0, 1                      # t0 = 1, the lowest allowed value
+    blt a0, t0, sim_invalid       # If input < 1, reject it
+    li t0, 100                    # t0 = 100, the highest allowed value
+    bgt a0, t0, sim_invalid       # If input > 100, reject it
+
+    mv s0, a0                     # s0 = generations left to run (s register survives calls)
+    j sim_loop                    # Input is valid; start simulating
+
+sim_invalid:
+    la a0, invalid_gen_msg        # a0 = address of the error message
+    li a7, 4                      # Service 4 = print string
+    ecall                         # Print the error
+    j sim_prompt                  # Go back and ask again
+
+sim_loop:
+    beq s0, zero, sim_show        # If no generations left, go display the final board
+
+    lw a0, current_board          # Argument 1: address of the board we read from
+    lw a1, next_board             # Argument 2: address of the board we write into
+    call calculate_generation     # Build the whole next generation in the next board
+
+    lw t0, current_board          # t0 = old current board address
+    lw t1, next_board             # t1 = old next board address (now holds the new generation)
+    la t2, current_board          # t2 = address of the current_board variable
+    sw t1, 0(t2)                  # current_board now points to the new generation
+    la t2, next_board             # t2 = address of the next_board variable
+    sw t0, 0(t2)                  # next_board now points to the old board (reused next time)
+
+    lw a0, current_board          # Argument: the new current board
+    call count_population         # Count living cells; result returned in a0
+    la t0, population             # t0 = address of the population variable
+    sw a0, 0(t0)                  # Save the new population (a0 still holds it after this)
+
+    la t0, generation             # t0 = address of the generation variable
+    lw t1, 0(t0)                  # t1 = current generation number
+    addi t1, t1, 1                # Add 1 to it
+    sw t1, 0(t0)                  # Store the updated generation number
+
+    la t0, generations_completed  # t0 = address of generations_completed
+    lw t1, 0(t0)                  # t1 = generations completed so far
+    addi t1, t1, 1                # Add 1 to it
+    sw t1, 0(t0)                  # Store it; t1 keeps this value for the bonus check below
+
+    lw t2, largest_population     # t2 = largest population recorded so far
+    ble a0, t2, sim_skip_largest  # If new population <= record, the record stays
+    la t3, largest_population     # t3 = address of largest_population
+    sw a0, 0(t3)                  # New record: store the current population
+
+sim_skip_largest:
+    la t3, score                  # t3 = address of the score variable
+    lw t4, 0(t3)                  # t4 = current score
+    add t4, t4, a0                # Score += population after this generation
+
+    li t5, 20                     # t5 = 20, the generation that earns the bonus
+    bne t1, t5, sim_no_bonus      # If this isn't the 20th completed generation, no bonus
+    beq a0, zero, sim_no_bonus    # If the colony died this generation, no bonus
+    addi t4, t4, 100              # Still alive at generation 20: add the 100-point bonus
+
+sim_no_bonus:
+    sw t4, 0(t3)                  # Store the updated score
+
+    beq a0, zero, sim_extinct_show  # If population hit 0, stop early
+
+    addi s0, s0, -1               # One fewer generation left to run
+    j sim_loop                    # Run the next generation
+
+sim_extinct_show:
+    lw a0, current_board          # Argument: the (now empty) current board
+    call display_board            # Show the final board before the message
+
+sim_extinct:
+    la a0, extinct_msg            # a0 = address of the extinct message
+    li a7, 4                      # Service 4 = print string
+    ecall                         # Tell the user no more generations are possible
+    j sim_done                    # Skip the normal display and go clean up
+
+sim_show:
+    lw a0, current_board          # Argument: the board after the last generation
+    call display_board            # Print generation, population and the 10x10 grid
+
+sim_done:
+    lw s0, 8(sp)                  # Restore the caller's s0
+    lw ra, 12(sp)                 # Restore our return address
+    addi sp, sp, 16               # Free the 16 bytes we reserved
+
+
+ret                               # Go back to the menu
 
 # ---------------------------------------------------------
 # display_board
