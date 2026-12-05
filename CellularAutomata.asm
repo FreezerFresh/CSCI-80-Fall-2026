@@ -74,7 +74,7 @@ menu_loop:
 	li t1, 1
 	beq t0, t1, menu_load # Option 1
 
-	li ti, 2
+	li t1, 2
 	beq t0, t1, menu_create # Option 2
 
 	li t1, 3
